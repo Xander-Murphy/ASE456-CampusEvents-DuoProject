@@ -23,4 +23,17 @@ void main() {
     final saved = await repository.loadEvents();
     expect(saved.single.title, 'Club Meeting');
   });
+
+  testWidgets('saving without a title shows a validation error', (tester) async {
+    await tester.pumpWidget(
+        CampusEventPlannerApp(repository: InMemoryEventRepository()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Please enter a title'), findsOneWidget);
+  });
 }

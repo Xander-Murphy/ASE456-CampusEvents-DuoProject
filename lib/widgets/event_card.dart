@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/event.dart';
 import '../providers/event_providers.dart';
-import '../screens/events_screen.dart';
+import '../screens/event_form_screen.dart';
 import '../utils/date_formatting.dart';
 import 'category_chip.dart';
 
@@ -16,7 +16,7 @@ class EventCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.read<EventProvider>();
 
-    String subtitle = formatDate(event.start);
+    String subtitle = DateFormatting.eventWhen(event);
     if (event.hasLocation) {
       subtitle = '$subtitle\n${event.location}';
     }
@@ -33,19 +33,14 @@ class EventCard extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CategoryChip(category: event.category),
+            CategoryChip(event.category),
             IconButton(
               icon: const Icon(Icons.delete),
               onPressed: () => provider.deleteEvent(event.id),
             ),
           ],
         ),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => AddEventScreen(event: event)),
-          );
-        },
+        onTap: () => EventFormScreen.open(context, event: event),
       ),
     );
   }

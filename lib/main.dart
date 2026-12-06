@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'providers/event_providers.dart';
 import 'screens/calendar_screen.dart';
+import 'screens/event_form_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
@@ -56,14 +57,9 @@ class _MainPageState extends State<MainPage> {
       body: screens[currentIndex],
       floatingActionButton: FloatingActionButton(
         child: const Icon(Icons.add),
-        onPressed: () {
-          // No refresh needed afterwards: EventProvider tells every
-          // screen when the list changes.
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddEventScreen()),
-          );
-        },
+        // No refresh needed afterwards: EventProvider tells every
+        // screen when the list changes.
+        onPressed: () => EventFormScreen.open(context),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: currentIndex,
