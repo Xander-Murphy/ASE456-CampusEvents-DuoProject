@@ -39,6 +39,8 @@ dependencies:
   provider: ^6.1.5
   # Date/time formatting, e.g. "Sep 15 • 10:00 AM"
   intl: ^0.20.2
+  # Month calendar widget with event markers for the Calendar tab
+  table_calendar: ^3.2.0
 
 
 dev_dependencies:
