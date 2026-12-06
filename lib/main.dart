@@ -7,11 +7,17 @@ import 'screens/event_form_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/sqflite_event_repository.dart';
 import 'services/storage_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(CampusEventPlannerApp(repository: SharedPreferencesEventRepository()));
+  // Events live in a local SQLite database. The first time it opens, any
+  // events saved by the older SharedPreferences version are copied over.
+  final repository = SqfliteEventRepository(
+    migrateFrom: SharedPreferencesEventRepository(),
+  );
+  runApp(CampusEventPlannerApp(repository: repository));
 }
 
 /// Root widget. The storage [repository] is passed in from outside

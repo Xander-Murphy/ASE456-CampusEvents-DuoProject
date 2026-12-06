@@ -1,0 +1,77 @@
+import 'package:campus_event_planner/models/event.dart';
+import 'package:campus_event_planner/services/sqflite_event_repository.dart';
+import 'package:campus_event_planner/services/storage_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// These tests run SQLite on the computer (via sqflite_common_ffi) with a
+/// fresh in-memory database for each test, so nothing touches a phone.
+void main() {
+  late SqfliteEventRepository repository;
+
+  setUpAll(sqfliteFfiInit);
+
+  SqfliteEventRepository createRepository({EventRepository? migrateFrom}) =>
+      SqfliteEventRepository(
+        dbFactory: databaseFactoryFfi,
+        path: inMemoryDatabasePath,
+        migrateFrom: migrateFrom,
+      );
+
+  tearDown(() => repository.close());
+
+  final start = DateTime(2026, 9, 15, 10);
+
+  test('a new database starts empty', () async {
+    repository = createRepository();
+    expect(await repository.loadEvents(), isEmpty);
+  });
+
+  test('saved events load back exactly, sorted by start time', () async {
+    repository = createRepository();
+    final later = CampusEvent.create(
+      title: 'Hackathon',
+      start: start.add(const Duration(days: 1)),
+      end: start.add(const Duration(days: 1, hours: 3)),
+      category: EventCategory.campus,
+      location: 'Student Union',
+      description: 'Bring a laptop',
+    ).copyWith(isCompleted: true);
+    final sooner = CampusEvent.create(
+      title: 'Database Class',
+      start: start,
+      category: EventCategory.classSession,
+    );
+
+    await repository.saveEvents([later, sooner]);
+
+    expect(await repository.loadEvents(), [sooner, later]);
+  });
+
+  test('saving replaces what was there before', () async {
+    repository = createRepository();
+    final a = CampusEvent.create(
+        title: 'A', start: start, category: EventCategory.personal);
+    final b = CampusEvent.create(
+        title: 'B', start: start, category: EventCategory.personal);
+
+    await repository.saveEvents([a, b]);
+    await repository.saveEvents([b]);
+
+    expect(await repository.loadEvents(), [b]);
+  });
+
+  test('events from the old storage are copied over once', () async {
+    final oldEvent = CampusEvent.create(
+        title: 'Old club meeting', start: start, category: EventCategory.club);
+    final oldStorage = InMemoryEventRepository([oldEvent]);
+    repository = createRepository(migrateFrom: oldStorage);
+
+    expect(await repository.loadEvents(), [oldEvent]);
+    expect(await oldStorage.loadEvents(), isEmpty);
+
+    // Deleting everything must not bring the old events back.
+    await repository.saveEvents([]);
+    expect(await repository.loadEvents(), isEmpty);
+  });
+}
