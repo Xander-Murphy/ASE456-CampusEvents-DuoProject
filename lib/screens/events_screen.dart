@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/event.dart';
+import '../models/event_filter.dart';
 import '../providers/event_providers.dart';
 import '../utils/date_formatting.dart';
 import '../widgets/event_card.dart';
@@ -16,21 +17,19 @@ class EventsScreen extends StatefulWidget {
 class _EventsScreenState extends State<EventsScreen> {
   String search = '';
   EventCategory? selectedCategory; // null means "All"
-  bool showCompleted = true;
+  CompletionStatus status = CompletionStatus.upcoming;
+
+  /// Builds one combined filter from the current choices.
+  /// The screen decides *what* to filter by; the filter classes decide *how*.
+  EventFilter get filter => AllOfFilter([
+        SearchFilter(search),
+        CategoryFilter({if (selectedCategory != null) selectedCategory!}),
+        CompletionFilter(status),
+      ]);
 
   @override
   Widget build(BuildContext context) {
-    final events = context.watch<EventProvider>().events;
-    List<CampusEvent> results = [];
-    for (var e in events) {
-      bool matchesSearch = e.title.toLowerCase().contains(search.toLowerCase()) ||
-          e.location.toLowerCase().contains(search.toLowerCase());
-      bool matchesCategory = selectedCategory == null || e.category == selectedCategory;
-      bool matchesCompleted = showCompleted || !e.isCompleted;
-      if (matchesSearch && matchesCategory && matchesCompleted) {
-        results.add(e);
-      }
-    }
+    final results = context.watch<EventProvider>().filtered(filter);
 
     return Column(
       children: [
@@ -62,15 +61,20 @@ class _EventsScreenState extends State<EventsScreen> {
               },
             ),
             const Spacer(),
-            const Text('Show completed'),
-            Checkbox(
-              value: showCompleted,
+            DropdownButton<CompletionStatus>(
+              value: status,
+              items: const [
+                DropdownMenuItem(value: CompletionStatus.upcoming, child: Text('Upcoming')),
+                DropdownMenuItem(value: CompletionStatus.completed, child: Text('Completed')),
+                DropdownMenuItem(value: CompletionStatus.all, child: Text('All')),
+              ],
               onChanged: (value) {
                 setState(() {
-                  showCompleted = value!;
+                  status = value!;
                 });
               },
             ),
+            const SizedBox(width: 8),
           ],
         ),
         if (results.isEmpty) const Text('No events found.'),

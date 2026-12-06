@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 
 import '../models/event.dart';
+import '../models/event_filter.dart';
 import '../services/storage_service.dart';
 
 /// Holds the app's list of events and is the only place that changes it.
@@ -12,7 +13,7 @@ import '../services/storage_service.dart';
 /// * Dependency Inversion — it receives an [EventRepository] instead of
 ///   creating its own storage, so tests can pass an in-memory one.
 /// * Single Responsibility — it manages event state; saving is delegated to
-///   the repository.
+///   the repository and filtering to [EventFilter] objects.
 class EventProvider extends ChangeNotifier {
   EventProvider(this._repository);
 
@@ -29,14 +30,16 @@ class EventProvider extends ChangeNotifier {
   UnmodifiableListView<CampusEvent> get events => UnmodifiableListView(_events);
 
   /// Events that are not completed and haven't ended yet, soonest first.
-  List<CampusEvent> upcoming({DateTime? now}) {
-    final time = now ?? DateTime.now();
-    return _events.where((e) => e.isUpcoming(time)).toList();
-  }
+  List<CampusEvent> upcoming({DateTime? now}) =>
+      CompletionFilter(CompletionStatus.upcoming, now: now).apply(_events);
 
   /// Events that start on the given calendar day.
   List<CampusEvent> eventsOn(DateTime day) =>
       _events.where((e) => e.occursOn(day)).toList();
+
+  /// Events that pass any [EventFilter] — the screens build the filter,
+  /// the provider just applies it.
+  List<CampusEvent> filtered(EventFilter filter) => filter.apply(_events);
 
   int get completedCount => _events.where((e) => e.isCompleted).length;
 
