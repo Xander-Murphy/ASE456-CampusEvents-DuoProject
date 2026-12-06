@@ -1,7 +1,13 @@
 import '../models/event.dart';
 
 // Every screen reads and changes this list directly.
-List<Event> events = [];
+List<CampusEvent> events = [];
+
+/// Replaces the event with the same id as [updated].
+void replaceEvent(CampusEvent updated) {
+  final index = events.indexWhere((e) => e.id == updated.id);
+  if (index != -1) events[index] = updated;
+}
 
 String formatDate(DateTime d) {
   String minute = d.minute < 10 ? '0${d.minute}' : '${d.minute}';

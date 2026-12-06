@@ -14,22 +14,22 @@ class EventsScreen extends StatefulWidget {
 
 class _EventsScreenState extends State<EventsScreen> {
   String search = '';
-  String selectedCategory = 'All';
+  EventCategory? selectedCategory; // null means "All"
   bool showCompleted = true;
 
   @override
   Widget build(BuildContext context) {
-    List results = [];
+    List<CampusEvent> results = [];
     for (var e in events) {
       bool matchesSearch = e.title.toLowerCase().contains(search.toLowerCase()) ||
           e.location.toLowerCase().contains(search.toLowerCase());
-      bool matchesCategory = selectedCategory == 'All' || e.category == selectedCategory;
-      bool matchesCompleted = showCompleted || !e.completed;
+      bool matchesCategory = selectedCategory == null || e.category == selectedCategory;
+      bool matchesCompleted = showCompleted || !e.isCompleted;
       if (matchesSearch && matchesCategory && matchesCompleted) {
         results.add(e);
       }
     }
-    results.sort((a, b) => a.date.compareTo(b.date));
+    results.sort((a, b) => a.start.compareTo(b.start));
 
     return Column(
       children: [
@@ -47,15 +47,16 @@ class _EventsScreenState extends State<EventsScreen> {
         Row(
           children: [
             const SizedBox(width: 8),
-            DropdownButton<String>(
+            DropdownButton<EventCategory?>(
               value: selectedCategory,
               items: [
-                const DropdownMenuItem(value: 'All', child: Text('All')),
-                for (var c in categories) DropdownMenuItem(value: c, child: Text(c)),
+                const DropdownMenuItem(value: null, child: Text('All')),
+                for (var c in EventCategory.values)
+                  DropdownMenuItem(value: c, child: Text(c.label)),
               ],
               onChanged: (value) {
                 setState(() {
-                  selectedCategory = value!;
+                  selectedCategory = value;
                 });
               },
             ),
@@ -87,7 +88,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
 // Used for both adding a new event and editing an existing one.
 class AddEventScreen extends StatefulWidget {
-  final Event? event;
+  final CampusEvent? event;
 
   const AddEventScreen({super.key, this.event});
 
@@ -99,7 +100,7 @@ class _AddEventScreenState extends State<AddEventScreen> {
   TextEditingController titleController = TextEditingController();
   TextEditingController locationController = TextEditingController();
   TextEditingController descriptionController = TextEditingController();
-  String category = 'Class';
+  EventCategory category = EventCategory.classSession;
   DateTime date = DateTime.now().add(const Duration(hours: 1));
 
   @override
@@ -110,8 +111,16 @@ class _AddEventScreenState extends State<AddEventScreen> {
       locationController.text = widget.event!.location;
       descriptionController.text = widget.event!.description;
       category = widget.event!.category;
-      date = widget.event!.date;
+      date = widget.event!.start;
     }
+  }
+
+  @override
+  void dispose() {
+    titleController.dispose();
+    locationController.dispose();
+    descriptionController.dispose();
+    super.dispose();
   }
 
   Future<void> pickDate() async {
@@ -141,27 +150,32 @@ class _AddEventScreenState extends State<AddEventScreen> {
   }
 
   void save() {
-    if (titleController.text.trim() == '') {
+    try {
+      if (widget.event == null) {
+        events.add(CampusEvent.create(
+          title: titleController.text,
+          start: date,
+          category: category,
+          location: locationController.text,
+          description: descriptionController.text,
+        ));
+      } else {
+        CampusEvent updated = widget.event!.copyWith(
+          title: titleController.text.trim(),
+          start: date,
+          category: category,
+          location: locationController.text.trim(),
+          description: descriptionController.text.trim(),
+        );
+        updated.validate();
+        replaceEvent(updated);
+      }
+    } on ArgumentError catch (e) {
+      // The model rejects invalid events, e.g. a blank title.
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a title')),
+        SnackBar(content: Text('${e.message}')),
       );
       return;
-    }
-
-    if (widget.event == null) {
-      events.add(Event(
-        title: titleController.text.trim(),
-        date: date,
-        category: category,
-        location: locationController.text.trim(),
-        description: descriptionController.text.trim(),
-      ));
-    } else {
-      widget.event!.title = titleController.text.trim();
-      widget.event!.date = date;
-      widget.event!.category = category;
-      widget.event!.location = locationController.text.trim();
-      widget.event!.description = descriptionController.text.trim();
     }
 
     saveEvents();
@@ -182,11 +196,12 @@ class _AddEventScreenState extends State<AddEventScreen> {
             decoration: const InputDecoration(labelText: 'Title'),
           ),
           const SizedBox(height: 16),
-          DropdownButton<String>(
+          DropdownButton<EventCategory>(
             value: category,
             isExpanded: true,
             items: [
-              for (var c in categories) DropdownMenuItem(value: c, child: Text(c)),
+              for (var c in EventCategory.values)
+                DropdownMenuItem(value: c, child: Text(c.label)),
             ],
             onChanged: (value) {
               setState(() {

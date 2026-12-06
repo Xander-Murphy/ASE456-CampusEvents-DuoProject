@@ -7,31 +7,31 @@ import '../services/storage_service.dart';
 import 'category_chip.dart';
 
 class EventCard extends StatelessWidget {
-  final Event event;
+  final CampusEvent event;
   final VoidCallback onChanged;
 
   const EventCard({super.key, required this.event, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    String subtitle = formatDate(event.date);
-    if (event.location != '') {
+    String subtitle = formatDate(event.start);
+    if (event.hasLocation) {
       subtitle = '$subtitle\n${event.location}';
     }
 
     return Card(
       child: ListTile(
         leading: Checkbox(
-          value: event.completed,
+          value: event.isCompleted,
           onChanged: (value) {
-            event.completed = value!;
+            replaceEvent(event.copyWith(isCompleted: value));
             saveEvents();
             onChanged();
           },
         ),
         title: Text(event.title),
         subtitle: Text(subtitle),
-        isThreeLine: event.location != '',
+        isThreeLine: event.hasLocation,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -39,7 +39,7 @@ class EventCard extends StatelessWidget {
             IconButton(
               icon: const Icon(Icons.delete),
               onPressed: () {
-                events.remove(event);
+                events.removeWhere((e) => e.id == event.id);
                 saveEvents();
                 onChanged();
               },

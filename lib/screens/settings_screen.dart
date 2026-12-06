@@ -23,7 +23,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: const Text('Delete completed events'),
           onTap: () {
             setState(() {
-              events.removeWhere((e) => e.completed);
+              events.removeWhere((e) => e.isCompleted);
             });
             saveEvents();
           },

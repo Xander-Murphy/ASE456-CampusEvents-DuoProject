@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/event.dart';
 import '../providers/event_providers.dart';
 import '../widgets/event_card.dart';
 
@@ -15,14 +16,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    List dayEvents = [];
-    for (var e in events) {
-      if (e.date.year == selectedDay.year &&
-          e.date.month == selectedDay.month &&
-          e.date.day == selectedDay.day) {
-        dayEvents.add(e);
-      }
-    }
+    List<CampusEvent> dayEvents =
+        events.where((e) => e.occursOn(selectedDay)).toList();
 
     return ListView(
       children: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/event.dart';
 import '../providers/event_providers.dart';
 import '../widgets/event_card.dart';
 
@@ -13,13 +14,9 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
-    List upcoming = [];
-    for (var e in events) {
-      if (!e.completed && e.date.isAfter(DateTime.now())) {
-        upcoming.add(e);
-      }
-    }
-    upcoming.sort((a, b) => a.date.compareTo(b.date));
+    DateTime now = DateTime.now();
+    List<CampusEvent> upcoming = events.where((e) => e.isUpcoming(now)).toList();
+    upcoming.sort((a, b) => a.start.compareTo(b.start));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -10,12 +10,12 @@ Future<void> loadEvents() async {
   String? data = prefs.getString('events');
   if (data != null) {
     List list = jsonDecode(data);
-    events = list.map((e) => Event.fromMap(e)).toList();
+    events = list.map((e) => CampusEvent.fromJson(e)).toList();
   }
 }
 
 Future<void> saveEvents() async {
   SharedPreferences prefs = await SharedPreferences.getInstance();
-  List list = events.map((e) => e.toMap()).toList();
+  List list = events.map((e) => e.toJson()).toList();
   await prefs.setString('events', jsonEncode(list));
 }
