@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/event.dart';
 import '../providers/event_providers.dart';
 import '../widgets/event_card.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  @override
   Widget build(BuildContext context) {
-    DateTime now = DateTime.now();
-    List<CampusEvent> upcoming = events.where((e) => e.isUpcoming(now)).toList();
-    upcoming.sort((a, b) => a.start.compareTo(b.start));
+    // watch: rebuild this screen whenever the event list changes.
+    final provider = context.watch<EventProvider>();
+    if (provider.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final upcoming = provider.upcoming();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -33,8 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Expanded(
           child: ListView(
             children: [
-              for (var e in upcoming)
-                EventCard(event: e, onChanged: () => setState(() {})),
+              for (final e in upcoming) EventCard(key: ValueKey(e.id), event: e),
             ],
           ),
         ),

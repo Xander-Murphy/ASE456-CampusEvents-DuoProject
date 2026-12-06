@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/event.dart';
 import '../providers/event_providers.dart';
-import '../services/storage_service.dart';
+import '../utils/date_formatting.dart';
 import '../widgets/event_card.dart';
 
 class EventsScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final events = context.watch<EventProvider>().events;
     List<CampusEvent> results = [];
     for (var e in events) {
       bool matchesSearch = e.title.toLowerCase().contains(search.toLowerCase()) ||
@@ -29,7 +31,6 @@ class _EventsScreenState extends State<EventsScreen> {
         results.add(e);
       }
     }
-    results.sort((a, b) => a.start.compareTo(b.start));
 
     return Column(
       children: [
@@ -76,8 +77,7 @@ class _EventsScreenState extends State<EventsScreen> {
         Expanded(
           child: ListView(
             children: [
-              for (var e in results)
-                EventCard(event: e, onChanged: () => setState(() {})),
+              for (var e in results) EventCard(key: ValueKey(e.id), event: e),
             ],
           ),
         ),
@@ -149,10 +149,11 @@ class _AddEventScreenState extends State<AddEventScreen> {
     }
   }
 
-  void save() {
+  Future<void> save() async {
+    final provider = context.read<EventProvider>();
     try {
       if (widget.event == null) {
-        events.add(CampusEvent.create(
+        await provider.addEvent(CampusEvent.create(
           title: titleController.text,
           start: date,
           category: category,
@@ -160,26 +161,24 @@ class _AddEventScreenState extends State<AddEventScreen> {
           description: descriptionController.text,
         ));
       } else {
-        CampusEvent updated = widget.event!.copyWith(
+        await provider.updateEvent(widget.event!.copyWith(
           title: titleController.text.trim(),
           start: date,
           category: category,
           location: locationController.text.trim(),
           description: descriptionController.text.trim(),
-        );
-        updated.validate();
-        replaceEvent(updated);
+        ));
       }
     } on ArgumentError catch (e) {
       // The model rejects invalid events, e.g. a blank title.
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${e.message}')),
       );
       return;
     }
 
-    saveEvents();
-    Navigator.pop(context);
+    if (mounted) Navigator.pop(context);
   }
 
   @override

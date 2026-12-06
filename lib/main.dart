@@ -1,25 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import 'providers/event_providers.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/storage_service.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadEvents();
-  runApp(const MyApp());
+  runApp(CampusEventPlannerApp(repository: SharedPreferencesEventRepository()));
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+/// Root widget. The storage [repository] is passed in from outside
+/// (Dependency Injection), so tests can run the whole app in memory.
+class CampusEventPlannerApp extends StatelessWidget {
+  const CampusEventPlannerApp({super.key, required this.repository});
+
+  final EventRepository repository;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'Campus Event Planner',
-      home: MainPage(),
+    return ChangeNotifierProvider(
+      create: (_) => EventProvider(repository)..load(),
+      child: const MaterialApp(
+        title: 'Campus Event Planner',
+        home: MainPage(),
+      ),
     );
   }
 }
@@ -34,27 +42,27 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int currentIndex = 0;
 
+  static const List<Widget> screens = [
+    HomeScreen(),
+    CalendarScreen(),
+    EventsScreen(),
+    SettingsScreen(),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    // Not const, so the current tab rebuilds after an event is added.
-    List<Widget> screens = [
-      HomeScreen(),
-      CalendarScreen(),
-      EventsScreen(),
-      SettingsScreen(),
-    ];
-
     return Scaffold(
       appBar: AppBar(title: const Text('Campus Event Planner')),
       body: screens[currentIndex],
       floatingActionButton: FloatingActionButton(
         child: const Icon(Icons.add),
-        onPressed: () async {
-          await Navigator.push(
+        onPressed: () {
+          // No refresh needed afterwards: EventProvider tells every
+          // screen when the list changes.
+          Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const AddEventScreen()),
           );
-          setState(() {});
         },
       ),
       bottomNavigationBar: BottomNavigationBar(

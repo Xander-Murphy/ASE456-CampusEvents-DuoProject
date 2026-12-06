@@ -1,41 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../providers/event_providers.dart';
-import '../services/storage_service.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  @override
   Widget build(BuildContext context) {
+    final provider = context.watch<EventProvider>();
+
     return ListView(
       children: [
         ListTile(
           title: const Text('Saved events'),
-          trailing: Text('${events.length}'),
+          trailing: Text('${provider.events.length}'),
         ),
         ListTile(
           title: const Text('Delete completed events'),
-          onTap: () {
-            setState(() {
-              events.removeWhere((e) => e.isCompleted);
-            });
-            saveEvents();
-          },
+          subtitle: Text('${provider.completedCount} completed'),
+          onTap: provider.clearCompleted,
         ),
         ListTile(
           title: const Text('Delete all events'),
-          onTap: () {
-            setState(() {
-              events.clear();
-            });
-            saveEvents();
-          },
+          onTap: provider.clearAll,
         ),
         const ListTile(
           title: Text('Campus Event Planner'),

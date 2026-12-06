@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../models/event.dart';
 import '../providers/event_providers.dart';
 import '../widgets/event_card.dart';
 
@@ -16,8 +16,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    List<CampusEvent> dayEvents =
-        events.where((e) => e.occursOn(selectedDay)).toList();
+    final dayEvents = context.watch<EventProvider>().eventsOn(selectedDay);
 
     return ListView(
       children: [
@@ -43,8 +42,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('No events on this day.'),
           ),
-        for (var e in dayEvents)
-          EventCard(event: e, onChanged: () => setState(() {})),
+        for (final e in dayEvents) EventCard(key: ValueKey(e.id), event: e),
       ],
     );
   }
