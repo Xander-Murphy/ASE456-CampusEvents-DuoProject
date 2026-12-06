@@ -21,59 +21,126 @@ class CampusEventPlannerApp extends StatelessWidget {
 
   final EventRepository repository;
 
+  static const Color _seedColor = Color(0xFF3F6FD8);
+
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => EventProvider(repository)..load(),
-      child: const MaterialApp(
+      child: MaterialApp(
         title: 'Campus Event Planner',
-        home: MainPage(),
+        debugShowCheckedModeBanner: false,
+        theme: _buildTheme(Brightness.light),
+        darkTheme: _buildTheme(Brightness.dark),
+        home: const MainShell(),
       ),
+    );
+  }
+
+  static ThemeData _buildTheme(Brightness brightness) {
+    final scheme =
+        ColorScheme.fromSeed(seedColor: _seedColor, brightness: brightness);
+    return ThemeData(
+      colorScheme: scheme,
+      useMaterial3: true,
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: scheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      appBarTheme: const AppBarTheme(centerTitle: false),
     );
   }
 }
 
-class MainPage extends StatefulWidget {
-  const MainPage({super.key});
+/// Describes one bottom-navigation tab. Adding a tab means adding one entry
+/// to [MainShell._tabs] — the shell code itself doesn't change.
+class _TabSpec {
+  const _TabSpec({
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.screen,
+    this.showsAddButton = false,
+  });
 
-  @override
-  State<MainPage> createState() => _MainPageState();
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget screen;
+
+  /// Whether the shell's shared + button appears on this tab.
+  /// (Calendar has its own so it can pre-fill the selected day.)
+  final bool showsAddButton;
 }
 
-class _MainPageState extends State<MainPage> {
-  int currentIndex = 0;
+/// Bottom navigation: Home | Calendar | Events | Settings.
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
 
-  static const List<Widget> screens = [
-    HomeScreen(),
-    CalendarScreen(),
-    EventsScreen(),
-    SettingsScreen(),
+  static const List<_TabSpec> _tabs = [
+    _TabSpec(
+      label: 'Home',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home,
+      screen: HomeScreen(),
+      showsAddButton: true,
+    ),
+    _TabSpec(
+      label: 'Calendar',
+      icon: Icons.calendar_month_outlined,
+      selectedIcon: Icons.calendar_month,
+      screen: CalendarScreen(),
+    ),
+    _TabSpec(
+      label: 'Events',
+      icon: Icons.list_alt_outlined,
+      selectedIcon: Icons.list_alt,
+      screen: EventsScreen(),
+      showsAddButton: true,
+    ),
+    _TabSpec(
+      label: 'Settings',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings,
+      screen: SettingsScreen(),
+    ),
   ];
 
   @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _index = 0;
+
+  @override
   Widget build(BuildContext context) {
+    final tab = MainShell._tabs[_index];
     return Scaffold(
-      appBar: AppBar(title: const Text('Campus Event Planner')),
-      body: screens[currentIndex],
-      floatingActionButton: FloatingActionButton(
-        child: const Icon(Icons.add),
-        // No refresh needed afterwards: EventProvider tells every
-        // screen when the list changes.
-        onPressed: () => EventFormScreen.open(context),
+      // IndexedStack keeps each tab's state (search text, calendar page)
+      // when switching between tabs.
+      body: IndexedStack(
+        index: _index,
+        children: [for (final t in MainShell._tabs) t.screen],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: currentIndex,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          setState(() {
-            currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.calendar_month), label: 'Calendar'),
-          BottomNavigationBarItem(icon: Icon(Icons.list), label: 'Events'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+      floatingActionButton: tab.showsAddButton
+          ? FloatingActionButton(
+              tooltip: 'Add event',
+              onPressed: () => EventFormScreen.open(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: [
+          for (final t in MainShell._tabs)
+            NavigationDestination(
+              icon: Icon(t.icon),
+              selectedIcon: Icon(t.selectedIcon),
+              label: t.label,
+            ),
         ],
       ),
     );

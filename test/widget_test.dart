@@ -1,25 +1,43 @@
 import 'package:campus_event_planner/main.dart';
+import 'package:campus_event_planner/models/event.dart';
 import 'package:campus_event_planner/services/storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('can add an event', (tester) async {
-    final repository = InMemoryEventRepository();
+  testWidgets('home shows saved upcoming events', (tester) async {
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final repository = InMemoryEventRepository([
+      CampusEvent.create(
+        title: 'Database Class',
+        start: tomorrow,
+        category: EventCategory.classSession,
+      ),
+    ]);
+
     await tester.pumpWidget(CampusEventPlannerApp(repository: repository));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pumpAndSettle();
+    expect(find.text('Upcoming Events'), findsOneWidget);
+    expect(find.text('Database Class'), findsWidgets);
+  });
 
-    await tester.enterText(find.byType(TextField).first, 'Club Meeting');
+  testWidgets('creating an event from the + button saves it', (tester) async {
+    final repository = InMemoryEventRepository();
+
+    await tester.pumpWidget(CampusEventPlannerApp(repository: repository));
+    await tester.pumpAndSettle();
+    expect(find.text("You're all caught up"), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Add event'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Event'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Club Meeting');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Events'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Club Meeting'), findsOneWidget);
+    expect(find.text('Club Meeting'), findsWidgets);
     final saved = await repository.loadEvents();
     expect(saved.single.title, 'Club Meeting');
   });
@@ -29,7 +47,7 @@ void main() {
         CampusEventPlannerApp(repository: InMemoryEventRepository()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.byTooltip('Add event'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

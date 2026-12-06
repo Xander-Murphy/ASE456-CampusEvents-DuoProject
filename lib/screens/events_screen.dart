@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../models/event.dart';
 import '../models/event_filter.dart';
 import '../providers/event_providers.dart';
-import '../widgets/event_card.dart';
+import '../widgets/category_chip.dart';
+import '../widgets/event_list.dart';
 
+/// Every event, with search, category filters and an
+/// All / Upcoming / Completed switch.
 class EventsScreen extends StatefulWidget {
   const EventsScreen({super.key});
 
@@ -14,77 +17,130 @@ class EventsScreen extends StatefulWidget {
 }
 
 class _EventsScreenState extends State<EventsScreen> {
-  String search = '';
-  EventCategory? selectedCategory; // null means "All"
-  CompletionStatus status = CompletionStatus.upcoming;
+  final _searchController = TextEditingController();
+  final Set<EventCategory> _categories = {};
+  CompletionStatus _status = CompletionStatus.upcoming;
 
-  /// Builds one combined filter from the current choices.
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Builds one combined filter from the current UI choices.
   /// The screen decides *what* to filter by; the filter classes decide *how*.
-  EventFilter get filter => AllOfFilter([
-        SearchFilter(search),
-        CategoryFilter({if (selectedCategory != null) selectedCategory!}),
-        CompletionFilter(status),
+  EventFilter get _filter => AllOfFilter([
+        SearchFilter(_searchController.text),
+        CategoryFilter(_categories),
+        CompletionFilter(_status),
       ]);
+
+  bool get _hasActiveFilters =>
+      _searchController.text.isNotEmpty || _categories.isNotEmpty;
+
+  void _toggleCategory(EventCategory category, bool selected) {
+    setState(() {
+      selected ? _categories.add(category) : _categories.remove(category);
+    });
+  }
+
+  void _clearFilters() {
+    setState(() {
+      _searchController.clear();
+      _categories.clear();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final results = context.watch<EventProvider>().filtered(filter);
+    final provider = context.watch<EventProvider>();
+    final results = provider.filtered(_filter);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: TextField(
-            decoration: const InputDecoration(labelText: 'Search'),
-            onChanged: (value) {
-              setState(() {
-                search = value;
-              });
-            },
-          ),
-        ),
-        Row(
-          children: [
-            const SizedBox(width: 8),
-            DropdownButton<EventCategory?>(
-              value: selectedCategory,
-              items: [
-                const DropdownMenuItem(value: null, child: Text('All')),
-                for (var c in EventCategory.values)
-                  DropdownMenuItem(value: c, child: Text(c.label)),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Events')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SearchBar(
+              controller: _searchController,
+              hintText: 'Search title, location, notes…',
+              leading: const Icon(Icons.search),
+              elevation: const WidgetStatePropertyAll(0.0),
+              trailing: [
+                if (_searchController.text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(_searchController.clear),
+                  ),
               ],
-              onChanged: (value) {
-                setState(() {
-                  selectedCategory = value;
-                });
-              },
+              onChanged: (_) => setState(() {}),
             ),
-            const Spacer(),
-            DropdownButton<CompletionStatus>(
-              value: status,
-              items: const [
-                DropdownMenuItem(value: CompletionStatus.upcoming, child: Text('Upcoming')),
-                DropdownMenuItem(value: CompletionStatus.completed, child: Text('Completed')),
-                DropdownMenuItem(value: CompletionStatus.all, child: Text('All')),
-              ],
-              onChanged: (value) {
-                setState(() {
-                  status = value!;
-                });
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        if (results.isEmpty) const Text('No events found.'),
-        Expanded(
-          child: ListView(
-            children: [
-              for (var e in results) EventCard(key: ValueKey(e.id), event: e),
-            ],
           ),
-        ),
-      ],
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final category in EventCategory.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: CategoryChip.selectable(
+                      category,
+                      selected: _categories.contains(category),
+                      onSelected: (selected) => _toggleCategory(category, selected),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<CompletionStatus>(
+                segments: const [
+                  ButtonSegment(value: CompletionStatus.upcoming, label: Text('Upcoming')),
+                  ButtonSegment(value: CompletionStatus.completed, label: Text('Completed')),
+                  ButtonSegment(value: CompletionStatus.all, label: Text('All')),
+                ],
+                selected: {_status},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => setState(() => _status = s.first),
+              ),
+            ),
+          ),
+          Expanded(
+            child: EventList(
+              events: results,
+              emptyState: _hasActiveFilters
+                  ? Column(
+                      children: [
+                        const EmptyState(
+                          icon: Icons.search_off,
+                          title: 'No matching events',
+                          message: 'Try a different search or category.',
+                        ),
+                        TextButton(
+                          onPressed: _clearFilters,
+                          child: const Text('Clear filters'),
+                        ),
+                      ],
+                    )
+                  : EmptyState(
+                      icon: Icons.event_note_outlined,
+                      title: switch (_status) {
+                        CompletionStatus.completed => 'No completed events yet',
+                        _ => 'No events yet',
+                      },
+                      message: 'Tap + to create one.',
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

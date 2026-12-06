@@ -1,47 +1,143 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../models/event.dart';
-import '../providers/event_providers.dart';
-import '../screens/event_form_screen.dart';
 import '../utils/date_formatting.dart';
 import 'category_chip.dart';
 
+/// One event in a list: title, time, location, category and a
+/// "completed" checkbox. Swipe left to delete when [onDelete] is provided.
+///
+/// The card only *displays* an event and reports taps through callbacks;
+/// it never changes data itself, so it can be reused on every screen.
 class EventCard extends StatelessWidget {
-  final CampusEvent event;
+  const EventCard({
+    super.key,
+    required this.event,
+    this.onTap,
+    this.onToggleCompleted,
+    this.onDelete,
+  });
 
-  const EventCard({super.key, required this.event});
+  final CampusEvent event;
+  final VoidCallback? onTap;
+  final VoidCallback? onToggleCompleted;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.read<EventProvider>();
+    final card = _buildCard(context);
+    if (onDelete == null) return card;
 
-    String subtitle = DateFormatting.eventWhen(event);
-    if (event.hasLocation) {
-      subtitle = '$subtitle\n${event.location}';
-    }
+    return Dismissible(
+      key: ValueKey('dismiss-${event.id}'),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => onDelete!(),
+      background: _DeleteBackground(),
+      child: card,
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final done = event.isCompleted;
 
     return Card(
-      child: ListTile(
-        leading: Checkbox(
-          value: event.isCompleted,
-          onChanged: (_) => provider.toggleCompleted(event.id),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 5, color: event.category.color),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: done ? TextDecoration.lineThrough : null,
+                          color: done ? muted : null,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      _InfoLine(
+                        icon: Icons.schedule,
+                        text: DateFormatting.eventWhen(event),
+                      ),
+                      if (event.hasLocation)
+                        _InfoLine(icon: Icons.place_outlined, text: event.location),
+                      const SizedBox(height: 8),
+                      CategoryChip(event.category),
+                    ],
+                  ),
+                ),
+              ),
+              if (onToggleCompleted != null)
+                Center(
+                  child: Checkbox(
+                    value: done,
+                    onChanged: (_) => onToggleCompleted!(),
+                    shape: const CircleBorder(),
+                    semanticLabel: done ? 'Mark as not done' : 'Mark as done',
+                  ),
+                ),
+            ],
+          ),
         ),
-        title: Text(event.title),
-        subtitle: Text(subtitle),
-        isThreeLine: event.hasLocation,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CategoryChip(event.category),
-            IconButton(
-              icon: const Icon(Icons.delete),
-              onPressed: () => provider.deleteEvent(event.id),
-            ),
-          ],
-        ),
-        onTap: () => EventFormScreen.open(context, event: event),
       ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeleteBackground extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 24),
+      child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
     );
   }
 }
