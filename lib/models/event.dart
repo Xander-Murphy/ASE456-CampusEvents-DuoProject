@@ -6,17 +6,22 @@ import 'package:flutter/material.dart';
 /// next to the value itself, so the UI never needs a `switch` to look them up
 /// (Open/Closed: adding a category is a one-line change here).
 enum EventCategory {
-  classSession('Class', Icons.school_outlined, Color(0xFF3F6FD8)),
-  assignment('Assignment', Icons.assignment_outlined, Color(0xFFD9822B)),
-  club('Club', Icons.groups_outlined, Color(0xFF2E9E6A)),
-  campus('Campus Event', Icons.celebration_outlined, Color(0xFF9C4DCC)),
-  personal('Personal', Icons.person_outline, Color(0xFFD64566));
+  // The last value says whether events of this kind are marked completed
+  // automatically once they're over (see CampusEvent.shouldAutoComplete).
+  // Things you attend finish by themselves; an assignment being past due
+  // doesn't mean it's done.
+  classSession('Class', Icons.school_outlined, Color(0xFF3F6FD8), true),
+  assignment('Assignment', Icons.assignment_outlined, Color(0xFFD9822B), false),
+  club('Club', Icons.groups_outlined, Color(0xFF2E9E6A), true),
+  campus('Campus Event', Icons.celebration_outlined, Color(0xFF9C4DCC), true),
+  personal('Personal', Icons.person_outline, Color(0xFFD64566), false);
 
-  const EventCategory(this.label, this.icon, this.color);
+  const EventCategory(this.label, this.icon, this.color, this.autoCompletes);
 
   final String label;
   final IconData icon;
   final Color color;
+  final bool autoCompletes;
 
   /// Looks up a category by its stored name, or by its label (events saved
   /// before this version stored labels such as "Club"). Falls back to
@@ -43,7 +48,11 @@ class CampusEvent {
     this.location = '',
     this.description = '',
     this.isCompleted = false,
+    this.changedByUser = false,
   });
+
+  /// How long after an event ends before it's marked completed automatically.
+  static const Duration autoCompleteDelay = Duration(hours: 1);
 
   /// Creates a brand-new event with a generated id and validated fields.
   ///
@@ -79,6 +88,10 @@ class CampusEvent {
   final String description;
   final bool isCompleted;
 
+  /// True once the student has ticked or unticked this event by hand.
+  /// From then on the app never changes its completed state by itself.
+  final bool changedByUser;
+
   bool get hasLocation => location.isNotEmpty;
   bool get hasDescription => description.isNotEmpty;
 
@@ -88,6 +101,17 @@ class CampusEvent {
 
   /// True when the event hasn't been completed and hasn't already finished.
   bool isUpcoming(DateTime now) => !isCompleted && (end ?? start).isAfter(now);
+
+  /// True when the app should mark this event completed on its own:
+  /// it's a kind of event that finishes by itself (a class, club meeting or
+  /// campus event), it ended more than [autoCompleteDelay] ago, it isn't
+  /// completed yet, and the student hasn't changed it by hand.
+  /// Without an end time, the start time counts as the end.
+  bool shouldAutoComplete(DateTime now) =>
+      !isCompleted &&
+      !changedByUser &&
+      category.autoCompletes &&
+      now.isAfter((end ?? start).add(autoCompleteDelay));
 
   /// Throws [ArgumentError] if this event's data is invalid.
   void validate() {
@@ -108,6 +132,7 @@ class CampusEvent {
     String? location,
     String? description,
     bool? isCompleted,
+    bool? changedByUser,
   }) {
     return CampusEvent(
       id: id,
@@ -118,6 +143,7 @@ class CampusEvent {
       location: location ?? this.location,
       description: description ?? this.description,
       isCompleted: isCompleted ?? this.isCompleted,
+      changedByUser: changedByUser ?? this.changedByUser,
     );
   }
 
@@ -130,6 +156,7 @@ class CampusEvent {
         'location': location,
         'description': description,
         'isCompleted': isCompleted,
+        'changedByUser': changedByUser,
       };
 
   /// Reads an event saved by [toJson].
@@ -148,6 +175,7 @@ class CampusEvent {
       description: json['description'] as String? ?? '',
       isCompleted:
           (json['isCompleted'] ?? json['completed']) as bool? ?? false,
+      changedByUser: json['changedByUser'] as bool? ?? false,
     );
   }
 
@@ -169,11 +197,12 @@ class CampusEvent {
           other.category == category &&
           other.location == location &&
           other.description == description &&
-          other.isCompleted == isCompleted;
+          other.isCompleted == isCompleted &&
+          other.changedByUser == changedByUser;
 
   @override
-  int get hashCode => Object.hash(
-      id, title, start, end, category, location, description, isCompleted);
+  int get hashCode => Object.hash(id, title, start, end, category, location,
+      description, isCompleted, changedByUser);
 
   @override
   String toString() => 'CampusEvent($id, "$title", ${category.label}, $start)';

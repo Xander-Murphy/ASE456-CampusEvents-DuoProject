@@ -106,4 +106,51 @@ void main() {
       throwsUnsupportedError,
     );
   });
+
+  group('auto-complete', () {
+    final start = DateTime(2026, 9, 15, 10);
+    final twoHoursLater = start.add(const Duration(hours: 2));
+
+    test('marks finished classes and campus events completed and saves',
+        () async {
+      final lecture = _event('Lecture', start, EventCategory.classSession);
+      final essay = _event('Essay due', start, EventCategory.assignment);
+      await provider.addEvent(lecture);
+      await provider.addEvent(essay);
+
+      final changed = await provider.autoCompletePastEvents(now: twoHoursLater);
+
+      expect(changed, 1);
+      expect(provider.findById(lecture.id)!.isCompleted, isTrue);
+      expect(provider.findById(essay.id)!.isCompleted, isFalse);
+      final saved = await repository.loadEvents();
+      expect(saved.firstWhere((e) => e.id == lecture.id).isCompleted, isTrue);
+    });
+
+    test('does not re-complete an event the student unticked', () async {
+      final talk = _event('Guest talk', start, EventCategory.campus);
+      await provider.addEvent(talk);
+      await provider.autoCompletePastEvents(now: twoHoursLater);
+
+      await provider.toggleCompleted(talk.id); // student unticks it
+      final changed = await provider.autoCompletePastEvents(
+          now: twoHoursLater.add(const Duration(days: 1)));
+
+      expect(changed, 0);
+      expect(provider.findById(talk.id)!.isCompleted, isFalse);
+    });
+
+    test('load completes events that finished while the app was closed',
+        () async {
+      final club = _event('Club', start, EventCategory.club);
+      final fresh = EventProvider(
+        InMemoryEventRepository([club]),
+        clock: () => twoHoursLater,
+      );
+
+      await fresh.load();
+
+      expect(fresh.findById(club.id)!.isCompleted, isTrue);
+    });
+  });
 }

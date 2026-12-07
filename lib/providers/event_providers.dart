@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -15,10 +16,15 @@ import '../services/storage_service.dart';
 /// * Single Responsibility — it manages event state; saving is delegated to
 ///   the repository and filtering to [EventFilter] objects.
 class EventProvider extends ChangeNotifier {
-  EventProvider(this._repository);
+  /// [clock] supplies the current time. Tests pass a fixed time; the app
+  /// uses the real clock.
+  EventProvider(this._repository, {DateTime Function()? clock})
+      : _clock = clock ?? DateTime.now;
 
   final EventRepository _repository;
+  final DateTime Function() _clock;
   final List<CampusEvent> _events = [];
+  Timer? _autoCompleteTimer;
 
   bool _isLoading = false;
   String? _errorMessage;
@@ -62,6 +68,7 @@ class EventProvider extends ChangeNotifier {
         ..clear()
         ..addAll(loaded);
       _sort();
+      await autoCompletePastEvents();
     } catch (e) {
       _errorMessage = 'Could not load your events.';
       debugPrint('EventProvider.load failed: $e');
@@ -101,10 +108,45 @@ class EventProvider extends ChangeNotifier {
     await _commit();
   }
 
+  /// Ticks or unticks an event by hand. Marks it [CampusEvent.changedByUser]
+  /// so the app's auto-complete never overrides the student's choice.
   Future<void> toggleCompleted(String id) async {
     final event = findById(id);
     if (event == null) return;
-    await updateEvent(event.copyWith(isCompleted: !event.isCompleted));
+    await updateEvent(event.copyWith(
+      isCompleted: !event.isCompleted,
+      changedByUser: true,
+    ));
+  }
+
+  // ---- Auto-complete -------------------------------------------------------
+
+  /// Marks every event that [CampusEvent.shouldAutoComplete] as completed,
+  /// saves once if anything changed, and returns how many changed.
+  Future<int> autoCompletePastEvents({DateTime? now}) async {
+    final time = now ?? _clock();
+    var changed = 0;
+    for (var i = 0; i < _events.length; i++) {
+      if (_events[i].shouldAutoComplete(time)) {
+        _events[i] = _events[i].copyWith(isCompleted: true);
+        changed++;
+      }
+    }
+    if (changed > 0) await _commit();
+    return changed;
+  }
+
+  /// Re-checks for finished events every [every] while the app is open.
+  void startAutoCompleteTimer({Duration every = const Duration(minutes: 1)}) {
+    _autoCompleteTimer?.cancel();
+    _autoCompleteTimer =
+        Timer.periodic(every, (_) => autoCompletePastEvents());
+  }
+
+  @override
+  void dispose() {
+    _autoCompleteTimer?.cancel();
+    super.dispose();
   }
 
   Future<int> clearCompleted() async {

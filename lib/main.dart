@@ -32,7 +32,11 @@ class CampusEventPlannerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => EventProvider(repository)..load(),
+      // load() also completes events that finished while the app was closed;
+      // the timer keeps checking once a minute while it's open.
+      create: (_) => EventProvider(repository)
+        ..load()
+        ..startAutoCompleteTimer(),
       child: MaterialApp(
         title: 'Campus Event Planner',
         debugShowCheckedModeBanner: false,

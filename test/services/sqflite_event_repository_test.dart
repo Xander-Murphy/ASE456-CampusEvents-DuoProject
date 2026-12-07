@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:campus_event_planner/models/event.dart';
 import 'package:campus_event_planner/services/sqflite_event_repository.dart';
 import 'package:campus_event_planner/services/storage_service.dart';
@@ -36,7 +38,7 @@ void main() {
       category: EventCategory.campus,
       location: 'Student Union',
       description: 'Bring a laptop',
-    ).copyWith(isCompleted: true);
+    ).copyWith(isCompleted: true, changedByUser: true);
     final sooner = CampusEvent.create(
       title: 'Database Class',
       start: start,
@@ -73,5 +75,46 @@ void main() {
     // Deleting everything must not bring the old events back.
     await repository.saveEvents([]);
     expect(await repository.loadEvents(), isEmpty);
+  });
+
+  test('a version 1 database is upgraded without losing events', () async {
+    final dir = await Directory.systemTemp.createTemp('campus_events_test');
+    final path = '${dir.path}/events.db';
+
+    // Build the database exactly as the first sqflite version of the app did.
+    final oldDb = await databaseFactoryFfi.openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, version) => db.execute('''
+          CREATE TABLE events (
+            id TEXT PRIMARY KEY, title TEXT NOT NULL, start TEXT NOT NULL,
+            end_time TEXT, category TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            is_completed INTEGER NOT NULL DEFAULT 0
+          )
+        '''),
+      ),
+    );
+    await oldDb.insert('events', {
+      'id': 'old-1',
+      'title': 'Old lecture',
+      'start': start.toIso8601String(),
+      'category': 'classSession',
+    });
+    await oldDb.close();
+
+    // tearDown closes `repository`; this test closes its own one below,
+    // before deleting the file.
+    repository = createRepository();
+    final upgraded =
+        SqfliteEventRepository(dbFactory: databaseFactoryFfi, path: path);
+    final events = await upgraded.loadEvents();
+
+    expect(events.single.title, 'Old lecture');
+    expect(events.single.changedByUser, isFalse);
+    await upgraded.close();
+    await dir.delete(recursive: true);
   });
 }

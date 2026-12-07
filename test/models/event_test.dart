@@ -118,4 +118,39 @@ void main() {
           isFalse);
     });
   });
+
+  group('shouldAutoComplete', () {
+    final talk = CampusEvent.create(
+        title: 'Guest talk', start: start, category: EventCategory.campus);
+
+    test('waits until an hour after the event', () {
+      expect(talk.shouldAutoComplete(start.add(const Duration(minutes: 59))),
+          isFalse);
+      expect(talk.shouldAutoComplete(start.add(const Duration(minutes: 61))),
+          isTrue);
+    });
+
+    test('counts from the end time when there is one', () {
+      final hackathon = talk.copyWith(end: start.add(const Duration(hours: 3)));
+      expect(
+          hackathon.shouldAutoComplete(start.add(const Duration(hours: 2))),
+          isFalse);
+      expect(
+          hackathon.shouldAutoComplete(
+              start.add(const Duration(hours: 4, minutes: 1))),
+          isTrue);
+    });
+
+    test('never auto-completes assignments', () {
+      final essay = talk.copyWith(category: EventCategory.assignment);
+      expect(essay.shouldAutoComplete(start.add(const Duration(days: 2))),
+          isFalse);
+    });
+
+    test('leaves events the student changed by hand alone', () {
+      final reopened = talk.copyWith(changedByUser: true);
+      expect(reopened.shouldAutoComplete(start.add(const Duration(days: 2))),
+          isFalse);
+    });
+  });
 }

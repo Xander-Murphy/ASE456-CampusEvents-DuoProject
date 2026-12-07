@@ -25,7 +25,8 @@ class SqfliteEventRepository implements EventRepository {
         _migrateFrom = migrateFrom;
 
   static const String _fileName = 'campus_events.db';
-  static const int _version = 1;
+  /// Version history: 1 = first table; 2 = added changed_by_user.
+  static const int _version = 2;
   static const String _table = 'events';
 
   final DatabaseFactory _dbFactory;
@@ -39,7 +40,11 @@ class SqfliteEventRepository implements EventRepository {
     final path = _path ?? join(await _dbFactory.getDatabasesPath(), _fileName);
     return _dbFactory.openDatabase(
       path,
-      options: OpenDatabaseOptions(version: _version, onCreate: _createTables),
+      options: OpenDatabaseOptions(
+        version: _version,
+        onCreate: _createTables,
+        onUpgrade: _upgradeTables,
+      ),
     );
   }
 
@@ -54,9 +59,20 @@ class SqfliteEventRepository implements EventRepository {
         category     TEXT NOT NULL,
         location     TEXT NOT NULL DEFAULT '',
         description  TEXT NOT NULL DEFAULT '',
-        is_completed INTEGER NOT NULL DEFAULT 0
+        is_completed INTEGER NOT NULL DEFAULT 0,
+        changed_by_user INTEGER NOT NULL DEFAULT 0
       )
     ''');
+  }
+
+  /// Brings a database made by an older version of the app up to date,
+  /// keeping every event already in it.
+  static Future<void> _upgradeTables(
+      Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute('ALTER TABLE $_table '
+          'ADD COLUMN changed_by_user INTEGER NOT NULL DEFAULT 0');
+    }
   }
 
   @override
@@ -111,6 +127,7 @@ class SqfliteEventRepository implements EventRepository {
         'location': event.location,
         'description': event.description,
         'is_completed': event.isCompleted ? 1 : 0, // SQLite has no bool type
+        'changed_by_user': event.changedByUser ? 1 : 0,
       };
 
   /// Reuses the model's own JSON reading, so the parsing rules (unknown
@@ -124,5 +141,6 @@ class SqfliteEventRepository implements EventRepository {
         'location': row['location'],
         'description': row['description'],
         'isCompleted': row['is_completed'] == 1,
+        'changedByUser': row['changed_by_user'] == 1,
       });
 }
