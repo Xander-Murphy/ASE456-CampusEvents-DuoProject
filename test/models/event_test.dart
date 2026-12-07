@@ -1,4 +1,5 @@
 import 'package:campus_event_planner/models/event.dart';
+import 'package:campus_event_planner/models/geo_point.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -151,6 +152,55 @@ void main() {
       final reopened = talk.copyWith(changedByUser: true);
       expect(reopened.shouldAutoComplete(start.add(const Duration(days: 2))),
           isFalse);
+    });
+  });
+
+  group('map location', () {
+    const library = GeoPoint(39.0315, -84.4652);
+    final event = CampusEvent.create(
+      title: 'Study group',
+      start: start,
+      category: EventCategory.club,
+      location: 'Library, Room 3',
+      coordinates: library,
+    );
+
+    test('coordinates survive a JSON round trip', () {
+      final copy = CampusEvent.fromJson(event.toJson());
+      expect(copy.coordinates, library);
+      expect(copy, event);
+    });
+
+    test('events saved without a pin load with no coordinates', () {
+      final json = event.toJson()
+        ..remove('latitude')
+        ..remove('longitude');
+      expect(CampusEvent.fromJson(json).coordinates, isNull);
+    });
+
+    test('clearCoordinates removes the pin but keeps the name', () {
+      final unpinned = event.copyWith(clearCoordinates: true);
+      expect(unpinned.coordinates, isNull);
+      expect(unpinned.location, 'Library, Room 3');
+    });
+
+    test('a pin without a name is labelled "Pinned location"', () {
+      final pinOnly = event.copyWith(location: '');
+      expect(pinOnly.hasLocation, isTrue);
+      expect(pinOnly.locationLabel, 'Pinned location');
+      expect(event.locationLabel, 'Library, Room 3');
+    });
+
+    test('impossible coordinates are rejected', () {
+      expect(
+        () => CampusEvent.create(
+          title: 'Nowhere',
+          start: start,
+          category: EventCategory.personal,
+          coordinates: const GeoPoint(123, 0),
+        ),
+        throwsArgumentError,
+      );
     });
   });
 }

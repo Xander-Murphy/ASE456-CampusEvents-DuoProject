@@ -72,7 +72,12 @@ class EventCard extends StatelessWidget {
                         text: DateFormatting.eventWhen(event),
                       ),
                       if (event.hasLocation)
-                        _InfoLine(icon: Icons.place_outlined, text: event.location),
+                        _InfoLine(
+                          icon: event.coordinates != null
+                              ? Icons.place
+                              : Icons.place_outlined,
+                          text: event.locationLabel,
+                        ),
                       const SizedBox(height: 8),
                       CategoryChip(event.category),
                     ],

@@ -25,8 +25,9 @@ class SqfliteEventRepository implements EventRepository {
         _migrateFrom = migrateFrom;
 
   static const String _fileName = 'campus_events.db';
-  /// Version history: 1 = first table; 2 = added changed_by_user.
-  static const int _version = 2;
+  /// Version history: 1 = first table; 2 = added changed_by_user;
+  /// 3 = added latitude and longitude (map pins).
+  static const int _version = 3;
   static const String _table = 'events';
 
   final DatabaseFactory _dbFactory;
@@ -58,6 +59,8 @@ class SqfliteEventRepository implements EventRepository {
         end_time     TEXT,
         category     TEXT NOT NULL,
         location     TEXT NOT NULL DEFAULT '',
+        latitude     REAL,
+        longitude    REAL,
         description  TEXT NOT NULL DEFAULT '',
         is_completed INTEGER NOT NULL DEFAULT 0,
         changed_by_user INTEGER NOT NULL DEFAULT 0
@@ -72,6 +75,10 @@ class SqfliteEventRepository implements EventRepository {
     if (oldVersion < 2) {
       await db.execute('ALTER TABLE $_table '
           'ADD COLUMN changed_by_user INTEGER NOT NULL DEFAULT 0');
+    }
+    if (oldVersion < 3) {
+      await db.execute('ALTER TABLE $_table ADD COLUMN latitude REAL');
+      await db.execute('ALTER TABLE $_table ADD COLUMN longitude REAL');
     }
   }
 
@@ -125,6 +132,8 @@ class SqfliteEventRepository implements EventRepository {
         'end_time': event.end?.toIso8601String(),
         'category': event.category.name,
         'location': event.location,
+        'latitude': event.coordinates?.latitude,
+        'longitude': event.coordinates?.longitude,
         'description': event.description,
         'is_completed': event.isCompleted ? 1 : 0, // SQLite has no bool type
         'changed_by_user': event.changedByUser ? 1 : 0,
@@ -139,6 +148,8 @@ class SqfliteEventRepository implements EventRepository {
         'end': row['end_time'],
         'category': row['category'],
         'location': row['location'],
+        'latitude': row['latitude'],
+        'longitude': row['longitude'],
         'description': row['description'],
         'isCompleted': row['is_completed'] == 1,
         'changedByUser': row['changed_by_user'] == 1,

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/event.dart';
+import '../models/geo_point.dart';
 import '../providers/event_providers.dart';
 import '../utils/date_formatting.dart';
 import '../widgets/category_chip.dart';
+import '../widgets/location_map.dart';
+import 'location_picker_screen.dart';
 
 /// Create a new event, or edit an existing one when [event] is given.
 class EventFormScreen extends StatefulWidget {
@@ -36,13 +39,14 @@ class EventFormScreen extends StatefulWidget {
 class _EventFormScreenState extends State<EventFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
-  late final TextEditingController _locationController;
   late final TextEditingController _descriptionController;
 
   late EventCategory _category;
   late DateTime _date;
   late TimeOfDay _startTime;
   TimeOfDay? _endTime;
+  late String _locationName;
+  GeoPoint? _coordinates;
   bool _saving = false;
 
   @override
@@ -50,7 +54,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
     super.initState();
     final e = widget.event;
     _titleController = TextEditingController(text: e?.title ?? '');
-    _locationController = TextEditingController(text: e?.location ?? '');
+    _locationName = e?.location ?? '';
+    _coordinates = e?.coordinates;
     _descriptionController = TextEditingController(text: e?.description ?? '');
     _category = e?.category ?? EventCategory.classSession;
 
@@ -70,7 +75,6 @@ class _EventFormScreenState extends State<EventFormScreen> {
   @override
   void dispose() {
     _titleController.dispose();
-    _locationController.dispose();
     _descriptionController.dispose();
     super.dispose();
   }
@@ -126,7 +130,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
           start: _start,
           end: end,
           category: _category,
-          location: _locationController.text,
+          location: _locationName,
+          coordinates: _coordinates,
           description: _descriptionController.text,
         ));
       } else {
@@ -136,7 +141,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
           end: end,
           clearEnd: end == null,
           category: _category,
-          location: _locationController.text.trim(),
+          location: _locationName.trim(),
+          coordinates: _coordinates,
+          clearCoordinates: _coordinates == null,
           description: _descriptionController.text.trim(),
         ));
       }
@@ -145,6 +152,29 @@ class _EventFormScreenState extends State<EventFormScreen> {
       _showError(e.message?.toString() ?? 'Please check the event details.');
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _pickLocation() async {
+    final picked = await LocationPickerScreen.open(
+      context,
+      initialName: _locationName,
+      initialPoint: _coordinates,
+      suggestedCenter: _recentPinnedPlace(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _locationName = picked.name;
+      _coordinates = picked.point;
+    });
+  }
+
+  /// The pin of the most recent event that has one, so the map opens near
+  /// campus instead of zoomed out.
+  GeoPoint? _recentPinnedPlace() {
+    for (final event in context.read<EventProvider>().events.reversed) {
+      if (event.coordinates != null) return event.coordinates;
+    }
+    return null;
   }
 
   Future<void> _delete() async {
@@ -266,14 +296,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            TextFormField(
-              controller: _locationController,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Location (optional)',
-                prefixIcon: Icon(Icons.place_outlined),
-                border: OutlineInputBorder(),
-              ),
+            const _SectionLabel('Where'),
+            _LocationField(
+              name: _locationName,
+              coordinates: _coordinates,
+              onPick: _pickLocation,
+              onClear: () => setState(() {
+                _locationName = '';
+                _coordinates = null;
+              }),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -343,6 +374,69 @@ class _PickerTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The form's location row: the place's name (tap to open the map picker)
+/// and, once it's pinned, a small map preview.
+class _LocationField extends StatelessWidget {
+  const _LocationField({
+    required this.name,
+    required this.coordinates,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  final String name;
+  final GeoPoint? coordinates;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final point = coordinates;
+    final hasLocation = name.isNotEmpty || point != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PickerTile(
+          icon: point != null ? Icons.place : Icons.place_outlined,
+          label: hasLocation
+              ? (name.isNotEmpty ? name : 'Pinned location')
+              : 'Add location (optional)',
+          onTap: onPick,
+          trailing: hasLocation
+              ? IconButton(
+                  tooltip: 'Remove location',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: onClear,
+                )
+              : null,
+        ),
+        if (point != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: SizedBox(
+              height: 160,
+              // Tapping the preview opens the picker; the preview itself
+              // doesn't move. The key redraws it when the pin changes.
+              child: GestureDetector(
+                onTap: onPick,
+                child: AbsorbPointer(
+                  child: LocationMap(
+                    key: ValueKey(point),
+                    center: point,
+                    zoom: 16,
+                    pin: point,
+                    interactive: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

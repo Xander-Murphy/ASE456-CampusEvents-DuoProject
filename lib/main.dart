@@ -7,6 +7,7 @@ import 'screens/event_form_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/place_search_service.dart';
 import 'services/sqflite_event_repository.dart';
 import 'services/storage_service.dart';
 
@@ -20,23 +21,37 @@ void main() {
   runApp(CampusEventPlannerApp(repository: repository));
 }
 
-/// Root widget. The storage [repository] is passed in from outside
+/// Root widget. Storage and place search are passed in from outside
 /// (Dependency Injection), so tests can run the whole app in memory.
 class CampusEventPlannerApp extends StatelessWidget {
-  const CampusEventPlannerApp({super.key, required this.repository});
+  const CampusEventPlannerApp({
+    super.key,
+    required this.repository,
+    this.placeSearch,
+  });
 
   final EventRepository repository;
+
+  /// Finds places for the map picker; OpenStreetMap search when null.
+  final PlaceSearchService? placeSearch;
 
   static const Color _seedColor = Color(0xFF3F6FD8);
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      // load() also completes events that finished while the app was closed;
-      // the timer keeps checking once a minute while it's open.
-      create: (_) => EventProvider(repository)
-        ..load()
-        ..startAutoCompleteTimer(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          // load() also completes events that finished while the app was
+          // closed; the timer keeps checking once a minute while it's open.
+          create: (_) => EventProvider(repository)
+            ..load()
+            ..startAutoCompleteTimer(),
+        ),
+        Provider<PlaceSearchService>(
+          create: (_) => placeSearch ?? NominatimPlaceSearch(),
+        ),
+      ],
       child: MaterialApp(
         title: 'Campus Event Planner',
         debugShowCheckedModeBanner: false,

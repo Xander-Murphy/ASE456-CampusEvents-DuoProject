@@ -45,6 +45,12 @@ dependencies:
   sqflite: ^2.4.1
   # Builds the database file path
   path: ^1.9.0
+  # Map for picking event locations (OpenStreetMap, no API key needed)
+  flutter_map: ^8.3.1
+  # Latitude/longitude type used by flutter_map
+  latlong2: ^0.9.1
+  # Place search requests (OpenStreetMap Nominatim)
+  http: ^1.2.2
 
 
 dev_dependencies:

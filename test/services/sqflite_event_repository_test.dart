@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:campus_event_planner/models/event.dart';
+import 'package:campus_event_planner/models/geo_point.dart';
 import 'package:campus_event_planner/services/sqflite_event_repository.dart';
 import 'package:campus_event_planner/services/storage_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,7 @@ void main() {
       end: start.add(const Duration(days: 1, hours: 3)),
       category: EventCategory.campus,
       location: 'Student Union',
+      coordinates: const GeoPoint(39.0301, -84.4637),
       description: 'Bring a laptop',
     ).copyWith(isCompleted: true, changedByUser: true);
     final sooner = CampusEvent.create(
@@ -114,6 +116,7 @@ void main() {
 
     expect(events.single.title, 'Old lecture');
     expect(events.single.changedByUser, isFalse);
+    expect(events.single.coordinates, isNull);
     await upgraded.close();
     await dir.delete(recursive: true);
   });
