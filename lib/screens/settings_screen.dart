@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/event_providers.dart';
+import '../providers/settings_provider.dart';
 
-/// Data management and app info.
+/// Appearance, data management and app info.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -19,6 +20,9 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          const _GroupHeader('Appearance'),
+          const _ThemeModeSelector(),
+          const Divider(),
           const _GroupHeader('Your data'),
           ListTile(
             leading: const Icon(Icons.event_note_outlined),
@@ -102,6 +106,62 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) await provider.clearAll();
+  }
+}
+
+/// Display text and icon for each theme choice, kept next to the value so
+/// the selector just loops over [ThemeMode.values].
+extension _ThemeModeDisplay on ThemeMode {
+  String get label => switch (this) {
+        ThemeMode.system => 'System',
+        ThemeMode.light => 'Light',
+        ThemeMode.dark => 'Dark',
+      };
+
+  IconData get icon => switch (this) {
+        ThemeMode.system => Icons.brightness_auto_outlined,
+        ThemeMode.light => Icons.light_mode_outlined,
+        ThemeMode.dark => Icons.dark_mode_outlined,
+      };
+}
+
+/// Lets the student choose light, dark, or follow the phone's setting.
+class _ThemeModeSelector extends StatelessWidget {
+  const _ThemeModeSelector();
+
+  @override
+  Widget build(BuildContext context) {
+    final current = context.select<SettingsProvider, ThemeMode>(
+      (settings) => settings.themeMode,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ListTile(
+          leading: Icon(Icons.palette_outlined),
+          title: Text('Theme'),
+          subtitle: Text('System follows your phone\'s light/dark setting'),
+        ),
+        // Full width under the tile so all three choices fit on small phones.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: [
+              for (final mode in ThemeMode.values)
+                ButtonSegment(
+                  value: mode,
+                  icon: Icon(mode.icon),
+                  label: Text(mode.label),
+                ),
+            ],
+            selected: {current},
+            onSelectionChanged: (selection) =>
+                context.read<SettingsProvider>().setThemeMode(selection.single),
+          ),
+        ),
+      ],
+    );
   }
 }
 

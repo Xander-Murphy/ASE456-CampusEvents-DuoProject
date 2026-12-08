@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'providers/event_providers.dart';
+import 'providers/settings_provider.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/event_form_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'services/place_search_service.dart';
+import 'services/settings_repository.dart';
 import 'services/sqflite_event_repository.dart';
 import 'services/storage_service.dart';
 
@@ -18,7 +20,10 @@ void main() {
   final repository = SqfliteEventRepository(
     migrateFrom: SharedPreferencesEventRepository(),
   );
-  runApp(CampusEventPlannerApp(repository: repository));
+  runApp(CampusEventPlannerApp(
+    repository: repository,
+    settingsRepository: SharedPreferencesSettingsRepository(),
+  ));
 }
 
 /// Root widget. Storage and place search are passed in from outside
@@ -28,9 +33,14 @@ class CampusEventPlannerApp extends StatelessWidget {
     super.key,
     required this.repository,
     this.placeSearch,
+    this.settingsRepository,
   });
 
   final EventRepository repository;
+
+  /// Saves preferences such as the theme. Kept in memory when null, so
+  /// tests don't need device plugins.
+  final SettingsRepository? settingsRepository;
 
   /// Finds places for the map picker; OpenStreetMap search when null.
   final PlaceSearchService? placeSearch;
@@ -48,16 +58,28 @@ class CampusEventPlannerApp extends StatelessWidget {
             ..load()
             ..startAutoCompleteTimer(),
         ),
+        ChangeNotifierProvider(
+          create: (_) => SettingsProvider(
+            settingsRepository ?? InMemorySettingsRepository(),
+          )..load(),
+        ),
         Provider<PlaceSearchService>(
           create: (_) => placeSearch ?? NominatimPlaceSearch(),
         ),
       ],
-      child: MaterialApp(
-        title: 'Campus Event Planner',
-        debugShowCheckedModeBanner: false,
-        theme: _buildTheme(Brightness.light),
-        darkTheme: _buildTheme(Brightness.dark),
-        home: const MainShell(),
+      // Builder gives a context below the providers, so the app rebuilds
+      // with the new theme as soon as the setting changes.
+      child: Builder(
+        builder: (context) => MaterialApp(
+          title: 'Campus Event Planner',
+          debugShowCheckedModeBanner: false,
+          theme: _buildTheme(Brightness.light),
+          darkTheme: _buildTheme(Brightness.dark),
+          themeMode: context.select<SettingsProvider, ThemeMode>(
+            (settings) => settings.themeMode,
+          ),
+          home: const MainShell(),
+        ),
       ),
     );
   }
