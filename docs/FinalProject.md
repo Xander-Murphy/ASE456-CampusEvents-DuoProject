@@ -281,12 +281,14 @@ bool shouldAutoComplete(DateTime now) =>
 ### Xander Murphy
 - Repo setup, file structure, mid-project and final presentations
 - UI & navigation: all four tabs, event form, event cards, theme
-- Final-phase work: provider refactor, theme setting, filters, sqflite storage, calendar markers, auto-complete, map picker, tests & CI
+- Final-phase work: provider refactor, theme setting, calendar markers, auto-complete, map picker, tests & CI
 
 ### Joseph Gallucci
 - Original event data model
 - Local storage with SharedPreferences (data survives restarts)
-- *TODO: add Joseph's final-phase contributions*
+- Converted data to use sqflite storage
+- Enhanced Filtering
+
 
 ### Collaboration
 - Shared GitHub repo, PPP → mid-project → final milestones; split UI vs. data as planned in the PPP

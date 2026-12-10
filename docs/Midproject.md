@@ -6,6 +6,7 @@ paginate: true
 
 # Campus Event Planner
 
+### Ethical Cross Contamination
 ### Mid-Project Progress
 
 ### Xander Murphy & Joseph Gallucci
@@ -252,9 +253,3 @@ On startup `loadEvents()` does the reverse: read the string → `jsonDecode` →
 <!-- _class: lead -->
 
 # Questions?
-
-**Campus Event Planner**
-
-github.com/Xander-Murphy/ASE456-CampusEvents-DuoProject
-
-> Flutter • Dart • Android
